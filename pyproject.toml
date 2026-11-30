@@ -73,6 +73,10 @@ ascend = [
 metax = [
     "vllm==0.32.0+empty",
     "vllm-metax==0.32.0",
+    "xgrammar==0.2.8",
+    "starlette>=1.0.1",
+    # Match the Transformers and Tokenizers versions supplied by the SDK image.
+    "huggingface-hub>=1.5.0,<2.0",
     # The plugin pins these SDK distributions. Declare their MetaX index below.
     "apex",
     "block-sparse-attn",
@@ -159,7 +163,7 @@ exclude-dependencies = [
     "quack-kernels", "tokenspeed-mla", "tokenspeed-triton",
     # Transitive pins of the plugin wheels: letting them resolve downgrades the
     # base image, including the "+flagos" rebuilds only the vendor images ship.
-    "transformers", "tokenizers", "starlette", "xgrammar",
+    "transformers", "tokenizers",
     "torch_musa",
 ]
 # The MUSA source install rebuilds and replaces the active vLLM checkout.
