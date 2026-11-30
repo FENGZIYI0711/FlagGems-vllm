@@ -5,19 +5,25 @@
 # Prepare the generic 0.32 benchmark image after exposing the MACA SDK.
 set -euo pipefail
 
-if [[ $# != 2 ]]; then
-    echo "Usage: bash $0 <FlagGems checkout> <empty-wheel directory>" >&2
+if [[ $# != 1 ]]; then
+    echo "Usage: bash $0 <FlagGems checkout>" >&2
     exit 2
 fi
 gems=$(cd "$1" && pwd)
-wheelhouse=$(cd "$2" && pwd)
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 python=$(command -v python)
 
-if ! compgen -G "$wheelhouse/vllm-0.32.0+empty-*.whl" >/dev/null; then
-    echo "Expected the vllm 0.32.0+empty wheel in $wheelhouse" >&2
-    exit 1
-fi
+source "$repo/tools/metax/c550_env.sh"
+check_vllm() {
+    "$python" - <<'PYTHON'
+from importlib.metadata import version
+
+installed = version("vllm")
+if installed != "0.32.0+flagos":
+    raise SystemExit(f"Expected the generic image's vllm==0.32.0+flagos, found {installed}")
+PYTHON
+}
+check_vllm
 
 # FlagGems selects MetaX Torch along with its dependencies.
 (cd "$gems" && uv pip install --python "$python" -e '.[test,metax]')
@@ -30,4 +36,8 @@ uv pip install --python "$python" --no-config --no-deps \
     'torchvision==0.25.0+metax3.9.0.8torch2.10' \
     'torchaudio==2.4.1+metax3.9.0.8torch2.10'
 
-(cd "$repo" && uv pip install --python "$python" --find-links "$wheelhouse" -e '.[test,metax]')
+# The image and plugin pin different TileLang builds. Use the image build
+# for these operator comparisons; scope the override to this invocation.
+(cd "$repo" && uv pip install --python "$python" \
+    --overrides "$repo/tools/metax/c550-overrides.txt" -e '.[test,metax]')
+check_vllm

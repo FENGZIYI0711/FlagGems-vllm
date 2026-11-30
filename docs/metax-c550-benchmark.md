@@ -18,18 +18,15 @@ apt-get install -y libjpeg-turbo8 libpng16-16t64
 ```
 
 Activate the image environment and set the following variables in each shell
-used for installation or testing:
+used for installation or testing, from the FlagGems-vllm checkout:
 
 ```sh
 source /flagos/bin/activate
-export MACA_PATH=/opt/maca
-export MACA_CLANG_PATH="$MACA_PATH/mxgpu_llvm/bin"
-export PATH="$MACA_PATH/bin:$MACA_CLANG_PATH:$MACA_PATH/tools/cu-bridge/tools:$MACA_PATH/tools/cu-bridge/bin:/opt/mxdriver/bin:$PATH"
-export LD_LIBRARY_PATH="$MACA_PATH/lib:$MACA_PATH/mxgpu_llvm/lib:$MACA_PATH/ompi/lib:$MACA_PATH/ucx/lib:/opt/mxdriver/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-export TORCH_DEVICE_BACKEND_AUTOLOAD=0
-export CUCC_CMAKE_ENTRY=2
+source tools/metax/c550_env.sh
 ```
 
+The environment script removes the image's compiler directories from
+`PYTHONPATH` so imports select the installed MetaX Triton.
 The autoload setting avoids loading the generic image's CUDA FlagCX extension.
 When rebuilding the vllm-metax plugin from source, point `CUDA_HOME` and
 `CUDA_PATH` at the MACA cu-bridge CUDA directory containing `bin/nvcc`
@@ -37,13 +34,12 @@ When rebuilding the vllm-metax plugin from source, point `CUDA_HOME` and
 
 ## Install and verify
 
-From the FlagGems-vllm checkout, pass a FlagGems checkout containing
-`flagos-ai/FlagGems#10654` and a local directory containing the CPython 3.12
-Linux x86-64 `vllm==0.32.0+empty` wheel. The generic image contains
-`0.32.0+flagos`; the empty wheel must be supplied separately.
+Run the installer against the image's original `vllm==0.32.0+flagos` package.
+Pass a FlagGems checkout containing `flagos-ai/FlagGems#10654`. The installer
+checks the installed vLLM version before and after resolving the extras.
 
 ```sh
-bash tools/metax/install_c550_benchmark_deps.sh /path/to/FlagGems /path/to/wheelhouse
+bash tools/metax/install_c550_benchmark_deps.sh /path/to/FlagGems
 python - <<'PY'
 import torch
 import triton
@@ -60,12 +56,22 @@ for its Transformers 5.19.0 and Tokenizers 0.23.3. The MetaX benchmark extra
 installs the native reference providers including DeepGEMM, mctlassEx, FlashMLA
 and FlashAttention.
 
+### TileLang compatibility
+
+The image pins `tilelang==0.1.12+flagos` and vllm-metax pins
+`tilelang==0.1.12+maca`. These requirements are mutually exclusive. The
+installer explicitly retains the image build for this benchmark run.
+`uv pip check` will still report the plugin's conflicting pin. Workloads
+that rely on MetaX-specific TileLang kernels require separate validation.
+
 ## Coverage
 
 With the matched runtime, 11 of the 16 representative operator cases passed.
 W4A16 Marlin and the dense and sparse W8A8 MLA tests skipped on backend guards.
-The regular FlashMLA test skipped because its vLLM baseline module path is
-absent from the empty wheel. W8A16 Marlin reached an NVIDIA-only dispatch
+The regular FlashMLA interface is present in the FlagOS wheel, but its native
+extension links against NVIDIA's `libcuda.so.1`. In a separate dense-decode
+probe the MetaX flash_mla reference ran; the candidate then requested
+184 KiB of shared memory against the C550 limit of 64 KiB. W8A16 Marlin reached an NVIDIA-only dispatch
 and failed. The einsum case here is the INT8 implementation from PR #857;
 the separate FP8 einsum test requires Hopper.
 

@@ -71,7 +71,7 @@ ascend = [
     "xgboost==3.3.0; python_version >= '3.12'",
 ]
 metax = [
-    "vllm==0.32.0+empty",
+    "vllm==0.32.0+flagos",
     "vllm-metax==0.32.0",
     # The plugin pins these SDK distributions. Declare their MetaX index below.
     "apex",
